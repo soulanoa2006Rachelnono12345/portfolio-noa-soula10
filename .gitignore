@@ -3,3 +3,4 @@ dist/
 _sources/videos/
 *.zip
 .DS_Store
+_sources/audio/

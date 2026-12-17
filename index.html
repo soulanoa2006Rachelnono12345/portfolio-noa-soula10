@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Noa Soula · Portfolio 2026</title>
+  <title>Noa Soula · Portfolio 2027</title>
   <meta name="description" content="Portfolio interactif de Noa Soula : étudiant en BUT GEA et alternant conseiller commercial chez Ewigo Tarbes. Explorez une ville futuriste en 6 quartiers." />
   <meta name="theme-color" content="#030814" />
-  <meta property="og:title" content="Noa Soula · Portfolio 2026" />
+  <meta property="og:title" content="Noa Soula · Portfolio 2027" />
   <meta property="og:description" content="Explorez mon parcours à travers une ville futuriste interactive." />
   <meta property="og:image" content="media/img/og.jpg" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
@@ -39,6 +39,11 @@
     <button id="zoom-out" aria-label="Dézoomer"></button>
     <button id="recenter" aria-label="Recentrer sur la vue d'ensemble"></button>
   </div>
+  <button id="audio-btn" aria-expanded="false" aria-controls="audio-panel" aria-label="Réglages audio"></button>
+  <div id="audio-panel" role="dialog" aria-label="Réglages audio" hidden></div>
+
+  <aside id="welcome" hidden role="dialog" aria-labelledby="welcome-k" aria-describedby="welcome-text"></aside>
+
   <canvas id="minimap" aria-label="Mini-carte : cliquez sur un numéro pour rejoindre un quartier" role="img"></canvas>
 
   <div id="hint" aria-hidden="true">
@@ -52,10 +57,10 @@
   <div id="intro">
     <div class="intro-grid" aria-hidden="true"></div>
     <div class="intro-inner">
-      <p class="intro-k">Portfolio interactif · 2026</p>
+      <p class="intro-k">Portfolio interactif · 2027</p>
       <h1 class="intro-name" data-text="NOA SOULA">NOA SOULA</h1>
       <p class="intro-sub">Étudiant en BUT GEA · Alternant conseiller commercial</p>
-      <p class="intro-lead">Mon parcours est une ville. Six quartiers à explorer en drone.</p>
+      <p class="intro-lead">Mon parcours est une ville. 6 quartiers à explorer.</p>
       <div class="boot">
         <div class="boot-track"><div id="boot-bar"></div></div>
         <p id="boot-status" aria-live="polite">Connexion…</p>

@@ -209,6 +209,6 @@ export class Engine {
     const c = this.controls;
     const off = this.camera.position.clone().sub(c.target);
     const len = THREE.MathUtils.clamp(off.length() * factor, c.minDistance, c.maxDistance);
-    this.director.tweenView(c.target.clone().add(off.setLength(len)), c.target.clone(), 0.6);
+    this.director.tweenView(c.target.clone().add(off.setLength(len)), c.target.clone(), 0.6, null);
   }
 }

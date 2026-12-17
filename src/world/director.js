@@ -75,11 +75,13 @@ export class DroneDirector {
     this.e.emit('speed', THREE.MathUtils.clamp((this.speed - 90) / 500, 0, 1));
   }
 
-  _fly(points, lookFn, dur, onDone) {
+  _fly(points, lookFn, dur, onDone, kind = 'view') {
     const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
     if (curve.getLength() < 0.5) { this.anim = null; onDone?.(); return; }
     if (this.e.reducedMotion) dur = Math.min(dur, 0.9);
     this.anim = { curve, lookFn, dur, p: 0, ease: easeInOutCubic, onDone };
+    // un vol = un bruitage, calé sur sa durée réelle (le zoom reste silencieux)
+    if (kind) this.e.emit('flight', { kind, dur });
   }
 
   // ── Introduction : descente depuis la stratosphère
@@ -95,6 +97,7 @@ export class DroneDirector {
       (u, out) => out.copy(lookStart).lerp(H.target, smooth(0.2, 1, u)),
       4.6,
       () => this._enterFree(H.target),
+      'intro',
     );
   }
 
@@ -168,7 +171,7 @@ export class DroneDirector {
       };
       if (panelSide === 'bottom') this.orbit.focus.y -= vd * 0.18;
       this.e.emit('arrived', d.id);
-    });
+    }, 'district');
     this.e.emit('departed', d.id);
   }
 
@@ -185,7 +188,7 @@ export class DroneDirector {
     this._fly([cam, rise, dest.pos.clone()], (u, out) => out.copy(startLook).lerp(dest.target, smooth(0.1, 0.9, u)), 2.4, () => {
       this._enterFree(dest.target);
       this.e.emit('home');
-    });
+    }, 'home');
   }
 
   // ── Vue d'ensemble immédiate (bouton recentrer)
@@ -197,12 +200,12 @@ export class DroneDirector {
   }
 
   // Transition courte (zoom, recentrage) en mode libre
-  tweenView(pos, target, dur) {
+  tweenView(pos, target, dur, kind = 'view') {
     const cam = this.cam.position.clone();
     const startT = this.e.controls.target.clone();
     this.e.controls.enabled = false;
     this.mode = 'flying';
     const mid = cam.clone().lerp(pos, 0.5);
-    this._fly([cam, mid, pos], (u, out) => out.copy(startT).lerp(target, u), dur, () => this._enterFree(target));
+    this._fly([cam, mid, pos], (u, out) => out.copy(startT).lerp(target, u), dur, () => this._enterFree(target), kind);
   }
 }

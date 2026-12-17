@@ -9,7 +9,7 @@ const VID = (n) => ({ src: `media/video/${n}.mp4`, poster: `media/video/${n}.jpg
 
 export const PROFILE = {
   name: 'Noa Soula',
-  title: 'Portfolio 2026',
+  title: 'Portfolio 2027',
   tagline: 'Étudiant en BUT GEA · Alternant conseiller commercial chez Ewigo Tarbes',
   phone: '06 98 75 47 06',
   phoneHref: 'tel:+33698754706',
@@ -110,7 +110,7 @@ export const DISTRICTS = [
         type: 'text', title: 'Projet tutoré Communication GEA',
         kicker: '2e année',
         paragraphs: [
-          'Attiré par la communication et le développement de nouvelles compétences, j\'ai choisi le Projet Communication GEA. Ce projet tutoré se distingue par la grande autonomie et la liberté totale laissées aux étudiants.',
+          'Au début de ma deuxième année de BUT GEA, j\'ai dû choisir un projet tutoré qui allait m\'accompagner tout au long de l\'année. Attiré par la communication et le développement de nouvelles compétences, j\'ai choisi le Projet Communication GEA. Ce projet tutoré se distingue par la grande autonomie et la liberté totale laissées aux étudiants.',
           'J\'y ai tenu un rôle important, notamment dans la création de chaque vidéo : mise en scène, écriture des scripts, choix des musiques et montage. Présenter ma formation dans les lycées et sur les salons avait pour but d\'aider les lycéens à faire le meilleur choix d\'orientation. Cette expérience m\'a donné une vraie aisance à l\'oral et une meilleure confiance en moi.',
         ],
       },
@@ -132,7 +132,7 @@ export const DISTRICTS = [
           { src: IMG('camescope'), alt: 'Noa avec un caméscope à l\'épaule', caption: 'Derrière la caméra' },
         ],
       },
-      { type: 'video', title: 'Montage : la vie à l\'IUT', ...VID('video-etudes-pro'), caption: 'Montage réalisé par Noa' },
+      { type: 'video', title: 'Montage : la vie à l\'IUT', ...VID('video-etudes-pro'), loop: true, silent: true },
       {
         type: 'cards', title: 'Travaux de groupe marquants',
         intro: 'Pendant ces périodes, les cours sont suspendus pour se consacrer pendant plusieurs jours à l\'analyse de cas d\'entreprise. Chaque travail se conclut le plus souvent par une présentation orale.',
@@ -177,7 +177,7 @@ export const DISTRICTS = [
           { src: IMG('semi-course'), alt: 'Noa en pleine course', caption: 'En course' },
         ],
       },
-      { type: 'video', title: 'Sport, lecture, voyage', ...VID('video-passions-sport') },
+      { type: 'video', title: 'Sport, lecture, voyage', ...VID('video-passions-sport'), loop: true, silent: true },
       {
         type: 'feature', icon: 'plane', title: 'Voyage',
         paragraphs: [
@@ -219,7 +219,7 @@ export const DISTRICTS = [
           'Depuis quelques années, je suis passionné par l\'univers des brocantes et des vide-greniers. En plus de m\'apporter un complément de revenus, cet environnement m\'offre de très bons moments : discuter et rencontrer de nouvelles personnes chaque dimanche est un vrai plaisir.',
           'Négocier, faire de bonnes affaires et connaître précisément les prix des articles, notamment des vêtements et des chaussures, est comme un jeu pour moi.',
         ],
-        image: { src: IMG('brocante'), alt: 'Noa essaie une veste sur un marché aux puces' },
+        image: { src: IMG('brocante'), alt: 'Noa essaie une veste sur un marché aux puces', caption: 'Marché aux puces : Paris (75)' },
       },
       {
         type: 'feature', icon: 'video', title: 'Création de vidéos sur TikTok',
@@ -230,7 +230,7 @@ export const DISTRICTS = [
         ],
         link: { href: 'https://www.tiktok.com/@ironnoa', label: 'Voir @Ironnoa sur TikTok' },
       },
-      { type: 'video', title: 'Extraits TikTok', ...VID('video-tiktok') },
+      { type: 'video', title: 'Extraits TikTok', ...VID('video-tiktok'), loop: true },
     ],
   },
 

@@ -11,6 +11,8 @@ import { svgIcon } from './icons.js';
 import { DISTRICT_LAYOUT } from './world/layout.js';
 import { renderPanel, setupLightbox } from './ui/panel.js';
 import { Minimap } from './ui/minimap.js';
+import { sound } from './audio/sound.js';
+import { setupAudioUi, showWelcome, closeWelcome, welcomeOpen } from './ui/audioPanel.js';
 
 const $ = (s) => document.querySelector(s);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -70,6 +72,7 @@ function buildHud() {
   $('#labels').addEventListener('pointerover', (e) => { const b = e.target.closest('.label'); if (b) highlight(b.dataset.id); });
   $('#labels').addEventListener('pointerout', (e) => { const b = e.target.closest('.label'); if (b) highlight(null); });
 
+  setupAudioUi();
   setLocation(null);
 }
 
@@ -100,6 +103,7 @@ function highlight(id) {
 function openDistrict(id) {
   const d = byId[id];
   if (!d || !state.entered) return;
+  closeWelcome();
   const e = state.engine;
   if (e?.director.busy) { state.pending = id; return; }
   if (state.current === id && state.panelOpen) return;
@@ -164,6 +168,7 @@ function showPanel(d) {
 function hidePanel() {
   const panel = $('#panel');
   panel.querySelectorAll('video').forEach(v => v.pause());
+  document.dispatchEvent(new Event('panel:closed'));
   panel.classList.remove('open');
   state.panelOpen = false;
   setTimeout(() => { if (!state.panelOpen) panel.hidden = true; }, 450);
@@ -217,18 +222,23 @@ async function boot() {
   const enter = () => {
     if (state.entered) return;
     state.entered = true;
+    // le clic d'entrée est l'interaction qui autorise le son : la musique démarre ici
+    sound.start();
     $('#intro').classList.add('gone');
     document.body.classList.add('entered');
     const deep = location.hash.slice(1);
-    const go = () => {
-      $('#hint').classList.add('show');
+    // message d'accueil sonore, affiché pendant la descente du drone
+    const welcomed = new Promise(r => setTimeout(r, 700)).then(() => (state.current ? null : showWelcome()));
+    const landed = engine ? new Promise(r => engine.once('idle', r)) : Promise.resolve();
+    Promise.all([welcomed, landed]).then(() => {
+      if (state.current) return;
       if (byId[deep]) openDistrict(deep);
-    };
+      else $('#hint').classList.add('show');
+    });
     if (engine) {
       engine.on('home', () => document.body.classList.remove('in-district'));
       engine.director.intro();
-      engine.once('idle', go);
-    } else go();
+    }
   };
   $('#enter').addEventListener('click', enter);
 }
@@ -244,6 +254,7 @@ function wireEngine(engine) {
   engine.on('hover', (id) => highlight(id));
   engine.on('interact', () => $('#hint').classList.remove('show'));
   engine.on('arrived', (id) => { if (state.current === id) showPanel(byId[id]); });
+  engine.on('flight', ({ kind, dur }) => sound.flight(dur, kind));
   engine.on('speed', (s) => document.documentElement.style.setProperty('--speed', s.toFixed(3)));
 
   const margin = 56;
@@ -286,6 +297,7 @@ const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 document.addEventListener('keydown', (e) => {
   if (!state.entered) { if (e.key === 'Enter' && !$('#enter').hidden) $('#enter').click(); return; }
   if ($('#lightbox').classList.contains('open')) return;
+  if (welcomeOpen() && e.key === 'Escape') { closeWelcome(); return; }
   if (e.key === 'Escape') { if (state.panelOpen || state.current) closePanel(); return; }
   if (e.target.closest('input, textarea')) return;
   const n = parseInt(e.key, 10);
