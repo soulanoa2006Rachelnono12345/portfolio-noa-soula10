@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Noa Soula · Portfolio 2026</title>
+  <meta name="description" content="Portfolio interactif de Noa Soula : étudiant en BUT GEA et alternant conseiller commercial chez Ewigo Tarbes. Explorez une ville futuriste en 6 quartiers." />
+  <meta name="theme-color" content="#030814" />
+  <meta property="og:title" content="Noa Soula · Portfolio 2026" />
+  <meta property="og:description" content="Explorez mon parcours à travers une ville futuriste interactive." />
+  <meta property="og:image" content="media/img/og.jpg" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Noa Soula" />
+</head>
+<body>
+  <div id="scene"></div>
+  <div id="fallback-bg" aria-hidden="true"></div>
+  <div id="fx-speed" aria-hidden="true"></div>
+  <div id="fx-vignette" aria-hidden="true"></div>
+  <div id="fx-scan" aria-hidden="true"></div>
+
+  <div id="labels"></div>
+
+  <button id="contact-btn" aria-expanded="false" aria-controls="contact-panel">Contact</button>
+  <div id="contact-panel" role="region" aria-label="Coordonnées"></div>
+
+  <button id="brand" aria-label="Qui suis-je ? Présentation de Noa Soula"></button>
+  <div id="location" aria-live="polite"></div>
+
+  <nav id="dock" aria-label="Les 6 quartiers du portfolio"></nav>
+
+  <div id="map-tools" role="group" aria-label="Contrôles de la carte">
+    <button id="zoom-in" aria-label="Zoomer"></button>
+    <button id="zoom-out" aria-label="Dézoomer"></button>
+    <button id="recenter" aria-label="Recentrer sur la vue d'ensemble"></button>
+  </div>
+  <canvas id="minimap" aria-label="Mini-carte : cliquez sur un numéro pour rejoindre un quartier" role="img"></canvas>
+
+  <div id="hint" aria-hidden="true">
+    <span><b>Glisser</b> pour explorer</span><span><b>Molette ou pincer</b> pour zoomer</span><span><b>Clic droit ou deux doigts</b> pour pivoter</span><span><b>Cliquer</b> sur un quartier</span>
+  </div>
+
+  <div id="arrival" aria-hidden="true"></div>
+  <section id="panel" hidden role="dialog" aria-label="Contenu du quartier"></section>
+  <div id="lightbox" hidden role="dialog" aria-label="Visionneuse"></div>
+
+  <div id="intro">
+    <div class="intro-grid" aria-hidden="true"></div>
+    <div class="intro-inner">
+      <p class="intro-k">Portfolio interactif · 2026</p>
+      <h1 class="intro-name" data-text="NOA SOULA">NOA SOULA</h1>
+      <p class="intro-sub">Étudiant en BUT GEA · Alternant conseiller commercial</p>
+      <p class="intro-lead">Mon parcours est une ville. Six quartiers à explorer en drone.</p>
+      <div class="boot">
+        <div class="boot-track"><div id="boot-bar"></div></div>
+        <p id="boot-status" aria-live="polite">Connexion…</p>
+      </div>
+      <button id="enter" hidden><span>Entrer dans la ville</span></button>
+      <p class="intro-keys">Ordinateur, tablette ou téléphone · Touches 1 à 6 pour voyager</p>
+    </div>
+  </div>
+
+  <noscript><div class="noscript">Ce portfolio interactif nécessite JavaScript. Contact : 06 98 75 47 06 · soulanoa2006@gmail.com</div></noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
