@@ -143,7 +143,7 @@ export const DISTRICTS = [
         ],
       },
       {
-        type: 'gallery', title: 'Travaux marketing', note: 'Supports de marketing territorial réalisés pour la ville de Pamiers.',
+        type: 'gallery', title: 'Travaux marketing', note: 'Supports de marketing territorial réalisés pour la ville de Pamiers, lors de mon stage à l\'Office du commerce et des entreprises.',
         items: [
           { src: IMG('mkt-coeurdeville'), alt: 'Affiche « Pamiers cœur de ville »', caption: 'Pamiers, cœur de ville' },
           { src: IMG('mkt-epicerie'), alt: 'Affiche « Ouvre ton épicerie ! » à Pamiers', caption: 'Ouvre ton épicerie !' },
@@ -261,8 +261,8 @@ export const DISTRICTS = [
     id: 'experiences',
     name: 'Expériences pro',
     icon: 'building',
-    kicker: 'Banque · Accueil du public',
-    summary: 'Banque Populaire du Sud · Piscine Neptunia',
+    kicker: 'Banque · Collectivité · Accueil du public',
+    summary: 'Banque Populaire du Sud · Neptunia · Mairie de Pamiers',
     blocks: [
       {
         type: 'experience',
@@ -294,6 +294,23 @@ export const DISTRICTS = [
         missions: ['Accueil des usagers', 'Médiation', 'Entretien des bassins et des vestiaires', 'Travail en équipe'],
         gallery: [
           { src: IMG('neptunia'), alt: 'Noa et un collègue en polo Neptunia au bord du bassin', caption: 'Au parc nautique Neptunia' },
+        ],
+      },
+      {
+        type: 'experience',
+        title: 'Chargé de mission commerce',
+        org: 'Office du commerce et des entreprises · Mairie de Pamiers',
+        date: 'Février 2024 · 1 mois',
+        context: 'Stage de 1re année de BUT GEA',
+        paragraphs: [
+          'Ce stage m\'a offert un poste polyvalent. En tant que chargé de mission commerce à l\'Office du commerce et des entreprises, mes missions étaient variées : secrétariat, marketing territorial, démarchage des entreprises locales pour recueillir des informations professionnelles et participation à l\'organisation du marché du dimanche.',
+          'Au-delà de la richesse de cette expérience, ce stage m\'a aidé à mieux me connaître : j\'ai compris que je m\'épanouis davantage dans un environnement fait de challenges, de défis quotidiens, de prise de risques et de perspectives d\'évolution claires.',
+        ],
+        missions: ['Secrétariat', 'Marketing territorial', 'Démarchage des entreprises locales', 'Organisation du marché du dimanche'],
+        gallery: [
+          { src: IMG('mkt-coeurdeville'), alt: 'Affiche « Pamiers cœur de ville »', caption: 'Pamiers, cœur de ville' },
+          { src: IMG('mkt-epicerie'), alt: 'Affiche « Ouvre ton épicerie ! » à Pamiers', caption: 'Ouvre ton épicerie !' },
+          { src: IMG('mkt-bonvivre'), alt: 'Visuel « Pamiers, une ville où il fait bon vivre »', caption: 'Une ville où il fait bon vivre' },
         ],
       },
     ],
