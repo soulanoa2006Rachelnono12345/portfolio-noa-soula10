@@ -62,7 +62,7 @@ const BLOCKS = {
     return `${title(b.title)}<figure class="video ${b.featured ? 'featured' : ''}">
         <div class="video-frame">
           <video src="${b.src}" poster="${b.poster}" preload="none" playsinline controls controlslist="nodownload"${b.loop ? ' loop' : ''}${b.silent ? ' muted' : ''} data-audio="${b.silent ? '0' : '1'}"></video>
-          <button class="video-play" aria-label="Lire la vidéo : ${esc(b.title)}">${svgIcon('play')}</button>
+          <button class="video-play" aria-label="Lire la vidéo : ${esc(b.title || b.caption)}">${svgIcon('play')}</button>
         </div>
         ${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}
       </figure>`;
@@ -73,8 +73,8 @@ const BLOCKS = {
       ${b.stat ? `<div class="stat-strip"><span class="stat-v">${esc(b.stat.value)}</span><span class="stat-l">${esc(b.stat.label)}</span></div>` : ''}
       ${b.paragraphs.map(p => `<p class="para">${esc(p)}</p>`).join('')}
       ${b.image ? `<button class="shot single" data-gallery="f${galleryId}" data-index="0" data-src="${b.image.src}" data-caption="${esc(b.image.caption || b.image.alt)}" aria-label="Agrandir : ${esc(b.image.alt)}">${img(b.image.src, b.image.alt)}${b.image.caption ? `<span class="shot-cap">${esc(b.image.caption)}</span>` : ''}</button>` : ''}
-      ${b.badge ? `<div class="badge">${img(b.badge.logo, 'Logo Basic-Fit')}<span>${esc(b.badge.label)}</span></div>` : ''}
-      ${b.link ? `<a class="link-btn" href="${b.link.href}" target="_blank" rel="noopener">${svgIcon('tiktok')}${esc(b.link.label)}</a>` : ''}
+      ${b.badge ? `<div class="badge">${img(b.badge.logo, b.badge.alt || 'Logo Basic-Fit')}<span>${esc(b.badge.label)}</span></div>` : ''}
+      ${b.link ? `<a class="link-btn" href="${b.link.href}" target="_blank" rel="noopener">${svgIcon(b.link.icon || 'tiktok')}${esc(b.link.label)}</a>` : ''}
     </div>`;
   },
   books(b) {

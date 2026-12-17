@@ -84,6 +84,13 @@ export const DISTRICTS = [
           'Cette expérience est en parfaite adéquation avec ma personnalité et mes aspirations professionnelles. L\'automobile fait d\'ailleurs partie des secteurs dans lesquels je m\'imagine évoluer après mon BUT.',
         ],
       },
+      {
+        type: 'feature', icon: 'instagram', title: 'Nos publications sur Instagram',
+        paragraphs: [
+          'C\'est sur le compte Instagram d\'Ewigo Tarbes que l\'on peut retrouver les différentes publications que nous avons réalisées avec mon équipe.',
+        ],
+        link: { href: 'https://www.instagram.com/ewigotarbes/', label: 'Voir @ewigotarbes sur Instagram', icon: 'instagram' },
+      },
       { type: 'tags', title: 'Compétences développées', items: ['Négociation', 'Relation client', 'Communication', 'Gestion des réseaux sociaux', 'Utilisation d\'un CRM', 'Secteur automobile'] },
       { type: 'quote', text: 'Merci à l\'équipe d\'Ewigo Tarbes de m\'accueillir pour cette année 2026/2027.' },
     ],
@@ -177,6 +184,15 @@ export const DISTRICTS = [
           { src: IMG('semi-course'), alt: 'Noa en pleine course', caption: 'En course' },
         ],
       },
+      {
+        type: 'feature', icon: 'zap', title: 'HYROX',
+        paragraphs: [
+          'L\'HYROX est un sport émergent : une course de 8 km ponctuée de différents obstacles entre chaque exercice, une sorte de parcours du combattant ! L\'objectif : terminer la course le plus rapidement possible.',
+          'Ci-dessous, une vidéo montage de mon meilleur ami et moi-même, qui avons participé ensemble à l\'HYROX de Bordeaux.',
+        ],
+        badge: { logo: IMG('logo-hyrox'), alt: 'Logo HYROX', label: 'HYROX de Bordeaux 2026' },
+      },
+      { type: 'video', ...VID('video-hyrox'), loop: true, caption: 'Hyrox de Bordeaux 2026' },
       { type: 'video', title: 'Sport, lecture, voyage', ...VID('video-passions-sport'), loop: true, silent: true },
       {
         type: 'feature', icon: 'plane', title: 'Voyage',
