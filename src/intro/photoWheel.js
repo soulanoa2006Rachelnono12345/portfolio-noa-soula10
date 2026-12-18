@@ -89,15 +89,17 @@ function photoMaterial(E) {
       void main(){
         vec2 uv = vUv * uUv.xy + uUv.zw;
         vec3 c = uHas > 0.5 ? texture2D(map, uv).rgb : mix(vec3(0.02,0.05,0.12), vec3(0.05,0.12,0.26), vUv.y);
-        c *= 1.04 + 0.16*uLift;
-        vec2 d = abs(vUv - 0.5) * 2.0; float vig = 1.0 - 0.16*pow(max(d.x, d.y), 3.0);
-        float s = fract(uTime*0.09 + uSeed); float band = smoothstep(0.06, 0.0, abs(vUv.x + vUv.y*0.6 - s*2.6 + 0.4));
-        c = c*vig + vec3(0.55,0.85,1.0)*band*0.12;
-        float e = energy(vW);
-        c = c * (0.18 + 0.82*(e - 0.1)/0.9) + vec3(0.5,0.85,1.0)*surge(vW)*0.18;
-        gl_FragColor = vec4(c, 1.0);
+        c *= 1.2 + 0.18*uLift;
+        vec2 d = abs(vUv - 0.5) * 2.0; float vig = 1.0 - 0.1*pow(max(d.x, d.y), 3.0);
         // la texture est décodée en linéaire : on la réencode pour l'écran, sinon les photos sortent trop sombres
+        gl_FragColor = vec4(c*vig, 1.0);
         #include <colorspace_fragment>
+        // éclaircissement franc des ombres et des tons moyens, sans brûler les blancs
+        vec3 o = 1.0 - pow(1.0 - clamp(gl_FragColor.rgb, 0.0, 1.0), vec3(1.55));
+        float s = fract(uTime*0.09 + uSeed); float band = smoothstep(0.06, 0.0, abs(vUv.x + vUv.y*0.6 - s*2.6 + 0.4));
+        float e = energy(vW);
+        o = o * (0.18 + 0.82*(e - 0.1)/0.9) + vec3(0.55,0.85,1.0)*(band*0.08 + surge(vW)*0.14);
+        gl_FragColor = vec4(o, 1.0);
       }`,
   });
 }
