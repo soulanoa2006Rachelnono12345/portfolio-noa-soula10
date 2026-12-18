@@ -5,12 +5,12 @@ export const ISLAND_R = 540;
 
 // Six quartiers disposés autour du centre (nord = z négatif).
 export const DISTRICT_LAYOUT = {
-  alternance:  { x: 0,    z: 0,    color: '#ffae2b', radius: 85 },
-  etudes:      { x: 0,    z: -330, color: '#4d8dff', radius: 80 },
-  experiences: { x: 315,  z: -110, color: '#22f0d2', radius: 80 },
-  competences: { x: 240,  z: 240,  color: '#a66bff', radius: 80 },
-  passions:    { x: -130, z: 300,  color: '#ff4fd8', radius: 85 },
-  anglais:     { x: -365, z: -10,  color: '#5fe9ff', radius: 80 },
+  alternance:  { x: 0,    z: 0,    color: '#3d7bff', radius: 96 },
+  etudes:      { x: 0,    z: -330, color: '#5fe9ff', radius: 96 },
+  experiences: { x: 315,  z: -110, color: '#f2c14e', radius: 96 },
+  competences: { x: 240,  z: 240,  color: '#3dff9a', radius: 96 },
+  passions:    { x: -105, z: 285,  color: '#e05cff', radius: 96 },
+  anglais:     { x: -365, z: -10,  color: '#ff4d6a', radius: 96 },
 };
 
 export const LAKES = [
@@ -77,6 +77,34 @@ export function roadSegments() {
     segs.push({ a: [A.x, A.z], b: [B.x, B.z], w: 8 });
   }
   return segs;
+}
+
+// Angle (vu du centre du quartier) de chaque route qui y arrive, et sa largeur.
+export function districtLinks(id) {
+  const L = DISTRICT_LAYOUT[id];
+  const out = [];
+  const near = (p) => Math.hypot(p[0] - L.x, p[1] - L.z) < 1;
+  for (const s of roadSegments()) {
+    let o = null;
+    if (near(s.a)) o = s.b; else if (near(s.b)) o = s.a;
+    if (id === 'alternance' && s.a[0] === 0 && s.a[1] === 0) o = s.b;
+    if (!o) continue;
+    out.push({ ang: Math.atan2(o[1] - L.z, o[0] - L.x), w: s.w, lane: s.w > 10 ? 2.6 : 1.9 });
+  }
+  return out;
+}
+
+// Points d'une route situés hors des quartiers (les routes s'arrêtent au boulevard de chaque quartier).
+export function clipToDistricts(pts, inset = 4) {
+  const runs = [];
+  let cur = [];
+  for (const p of pts) {
+    let inside = false;
+    for (const d of Object.values(DISTRICT_LAYOUT)) if (Math.hypot(p.x - d.x, p.z - d.z) < d.radius - inset) { inside = true; break; }
+    if (inside) { if (cur.length > 1) runs.push(cur); cur = []; } else cur.push(p);
+  }
+  if (cur.length > 1) runs.push(cur);
+  return runs;
 }
 
 function distToSeg(px, pz, ax, az, bx, bz) {

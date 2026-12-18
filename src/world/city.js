@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import {
   DISTRICT_LAYOUT, LAKES, MOUNTAINS, RING_ROADS, ISLAND_R,
-  isWater, nearRoad, roadSegments, coastRadius, rng,
+  isWater, nearRoad, roadSegments, coastRadius, rng, districtLinks, clipToDistricts,
 } from './layout.js';
 import {
   shared, buildingMaterial, groundMaterial, roadMaterial, landmarkMaterial,
   beamMaterial, mountainMaterial, skyMaterial, flyerMaterial, waterfallMaterial,
 } from './materials.js';
 import { iconCanvas } from '../icons.js';
+import { People } from './life/people.js';
+import { Vehicles } from './life/vehicles.js';
+import { flagAtlas, flagsMesh } from './life/textures.js';
+import { District } from './districts/base.js';
+import { SCENES } from './districts/index.js';
 
+const VIEW_ANGLE = 63 * Math.PI / 180; // angle de vue des quartiers (caméra au sud-sud-est)
 const PALETTE = ['#3fa9ff', '#5fe9ff', '#6f7dff', '#a77bff', '#2de2ff', '#4d6bff'].map(c => new THREE.Color(c));
 
 export function buildCity(scene, { quality, districts, pixelRatio }) {
@@ -35,19 +41,20 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
   const sideRoad = roadMaterial('#7a6bff', 0.7);
   for (const R0 of RING_ROADS) {
     const pts = [];
-    for (let i = 0; i <= 160; i++) { const a = (i / 160) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * R0, 0, Math.sin(a) * R0)); }
-    roads.add(new THREE.Mesh(ribbon(pts, 14, 0.35), R0 === RING_ROADS[0] ? mainRoad : sideRoad));
+    for (let i = 0; i <= 320; i++) { const a = (i / 320) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * R0, 0, Math.sin(a) * R0)); }
+    // la route s'interrompt là où elle rejoint le boulevard d'un quartier
+    for (const run of clipToDistricts(pts)) roads.add(new THREE.Mesh(ribbon(run, 14, 0.35), R0 === RING_ROADS[0] ? mainRoad : sideRoad));
   }
   for (const s of roadSegments()) {
     const pts = [new THREE.Vector3(s.a[0], 0, s.a[1]), new THREE.Vector3(s.b[0], 0, s.b[1])];
-    roads.add(new THREE.Mesh(ribbon(subdivide(pts, 20), s.w, 0.4), s.w > 10 ? mainRoad : sideRoad));
+    for (const run of clipToDistricts(subdivide(pts, 90))) roads.add(new THREE.Mesh(ribbon(run, s.w, 0.4), s.w > 10 ? mainRoad : sideRoad));
   }
   // Autoroute aérienne qui ondule autour du centre, sur pylônes
   {
     const pts = [];
     for (let i = 0; i <= 220; i++) {
       const a = (i / 220) * Math.PI * 2;
-      const r = 265 + 30 * Math.sin(a * 3);
+      const r = 200 + 12 * Math.sin(a * 3);
       pts.push(new THREE.Vector3(Math.cos(a) * r, 38 + 14 * Math.sin(a * 5), Math.sin(a) * r));
     }
     const sky = new THREE.Mesh(ribbon(pts, 11, 0, true), roadMaterial('#ff4fd8', 1.6));
@@ -118,15 +125,26 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
       if (nearRoad(cx, cz, 9)) continue;
       let nearest = null, nd = 1e9;
       for (const p of plazas) { const d = Math.hypot(cx - p.x, cz - p.z); if (d < nd) { nd = d; nearest = p; } }
-      if (nd < nearest.radius * 0.72) continue;
+      if (nd < nearest.radius + 6) continue;
       // les parcs du sud restent aérés
       if (nearest.id === 'passions' && nd < 150 && R() < 0.55) continue;
       if (R() < 0.12) continue;
 
       const centerF = Math.max(0, 1 - r / 480);
       let h = 8 + Math.pow(R(), 2.2) * 55 + centerF * centerF * 120 * (0.4 + R());
-      if (nd < nearest.radius * 1.7) h *= 0.55 + 0.6 * ((nd - nearest.radius * 0.72) / nearest.radius);
       if (nearest.id === 'experiences' && nd < 170) h *= 1.4;
+      // côté caméra (le drone regarde chaque quartier depuis le sud-sud-est), la ville s'abaisse
+      // pour ne jamais masquer la scène ; derrière, les tours forment la ligne d'horizon.
+      for (const p of plazas) {
+        const dx = cx - p.x, dz = cz - p.z;
+        const dd = Math.hypot(dx, dz) - p.radius;
+        if (dd > 270) continue;
+        let da = Math.abs(Math.atan2(dz, dx) - VIEW_ANGLE);
+        da = Math.min(da, Math.PI * 2 - da);
+        if (da < 1.35 && dd < 115) h = Math.min(h, 10 + Math.max(0, dd - 6) * 0.85, 60);   // champ de vue + orbite
+        else if (da < 0.62) h = Math.min(h, 70);                                         // couloir d'approche du drone
+        else if (da < 1.9 && dd < 70) h = Math.min(h, 18 + dd * 1.1);
+      }
       if (nearest.id === 'etudes' || nearest.id === 'passions') h *= 0.6;
       if (r > 430) h *= 0.55;
       h = Math.min(h, 175);
@@ -172,7 +190,7 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
       const x = zn.x + Math.cos(a) * rr, z = zn.z + Math.sin(a) * rr;
       if (isWater(x, z) || nearRoad(x, z, 4) || nearWater(x, z, 3)) continue;
       let ok = true;
-      for (const id of ids) { const p = DISTRICT_LAYOUT[id]; if (Math.hypot(x - p.x, z - p.z) < p.radius * 0.7) ok = false; }
+      for (const id of ids) { const p = DISTRICT_LAYOUT[id]; if (Math.hypot(x - p.x, z - p.z) < p.radius + 4) ok = false; }
       if (!ok) continue;
       const s = 0.7 + R() * 0.9;
       m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(s, s * (0.8 + R() * 0.6), s));
@@ -211,34 +229,69 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
   const clouds = buildClouds(scene, R, hi);
   updaters.push(clouds.update);
 
-  // ── Quartiers : monuments, balises, hologrammes, zones cliquables
+  // ── Quartiers vivants : décors, habitants, véhicules (un seul appel de rendu par famille)
+  const people = new People(), vehicles = new Vehicles();
+  const ctx = { flags: [], hi };
+  const built = {};
+  ids.forEach((id) => {
+    const D = new District(id, DISTRICT_LAYOUT[id], { hi, people, vehicles, links: districtLinks(id) });
+    const info = SCENES[id](D, ctx);
+    D.finish(scene);
+    built[id] = { D, info };
+  });
+  people.build(scene);
+  vehicles.build(scene);
+  if (ctx.flags.length) scene.add(flagsMesh(flagAtlas(), ctx.flags));
+  const spots = ids.flatMap(id => built[id].D.spots);
+  // seuls les quartiers dans le champ de la caméra sont recalculés (les trajets dépendent du temps :
+  // un quartier qui revient à l'écran reprend instantanément au bon endroit)
+  const frustum = new THREE.Frustum(), pmat = new THREE.Matrix4(), sphere = new THREE.Sphere();
+  const active = {}, near = {};
+  updaters.push((t, dt, camera) => {
+    if (camera) { pmat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pmat); }
+    for (const id of ids) {
+      const L = DISTRICT_LAYOUT[id];
+      sphere.center.set(L.x, 20, L.z); sphere.radius = L.radius + 80;
+      const on = !camera || frustum.intersectsSphere(sphere);
+      // écrans animés et vidéos : seulement quand le quartier est assez proche pour être lu
+      const nr = on && (!camera || camera.position.distanceTo(sphere.center) < 480);
+      if (nr !== near[id]) built[id].D.onActive?.(nr);
+      active[id] = on; near[id] = nr;
+      if (on) built[id].D.update(t, nr);
+    }
+    people.update(t, active);
+    vehicles.update(t, active);
+  });
+
+  // ── Balises, hologrammes, zones cliquables
   const out = {};
   ids.forEach((id, i) => {
     const L = DISTRICT_LAYOUT[id];
     const info = districts.find(d => d.id === id);
+    const landmark = built[id].info;
     const g = new THREE.Group();
     g.position.set(L.x, 0, L.z);
     scene.add(g);
-    const mats = [];
-    const lm = (opts) => { const m = landmarkMaterial(L.color, opts); mats.push(m); return m; };
-    const landmark = LANDMARKS[id](g, lm, L.color, updaters, R);
+    const [bx, bz, by] = landmark.beacon || [0, 0, 0];
 
-    // faisceau
+    // faisceau (part du toit du bâtiment principal)
     const beamMat = beamMaterial(L.color);
     const beamH = 520;
-    const beamG = new THREE.CylinderGeometry(5, 9, beamH, 24, 1, true);
+    const beamG = new THREE.CylinderGeometry(3.5, 6, beamH, 24, 1, true);
     beamG.translate(0, beamH / 2, 0);
     const beam = new THREE.Mesh(beamG, beamMat);
+    beam.position.set(bx, by, bz);
     g.add(beam);
-    const beamOuter = new THREE.Mesh(new THREE.CylinderGeometry(16, 26, beamH * 0.6, 24, 1, true).translate(0, beamH * 0.3, 0), beamMaterial(L.color));
-    beamOuter.material.uniforms.uIntensity.value = 0.35;
+    const beamOuter = new THREE.Mesh(new THREE.CylinderGeometry(10, 16, beamH * 0.6, 24, 1, true).translate(0, beamH * 0.3, 0), beamMaterial(L.color));
+    beamOuter.material.uniforms.uIntensity.value = 0.3;
+    beamOuter.position.copy(beam.position);
     g.add(beamOuter);
 
-    // anneaux d'impulsion au sol
+    // anneaux d'impulsion autour du quartier
     const rings = [];
     for (let k = 0; k < 3; k++) {
       const rm = new THREE.MeshBasicMaterial({ color: new THREE.Color(L.color), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 96), rm);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 128), rm);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.8;
       g.add(ring);
@@ -250,12 +303,14 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
     tex.colorSpace = THREE.SRGBColorSpace;
     const holo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, opacity: 0.95 }));
     holo.scale.set(46, 46, 1);
-    holo.position.y = landmark.top + 40;
+    const holoY = Math.max(landmark.top + 46, 80);
+    holo.position.set(bx, holoY, bz);
     holo.renderOrder = 10;
     g.add(holo);
 
     // zone cliquable invisible, généreuse
-    const hit = new THREE.Mesh(new THREE.CylinderGeometry(L.radius * 0.8, L.radius * 0.8, landmark.top + 90, 12).translate(0, (landmark.top + 90) / 2, 0), new THREE.MeshBasicMaterial({ visible: false }));
+    const hitH = Math.max(landmark.top + 90, 120);
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(L.radius * 0.85, L.radius * 0.85, hitH, 16).translate(0, hitH / 2, 0), new THREE.MeshBasicMaterial({ visible: false }));
     hit.userData.districtId = id;
     g.add(hit);
 
@@ -264,23 +319,25 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
     updaters.push((t, dt, camera) => {
       state.boost += (state.target - state.boost) * Math.min(1, dt * 6);
       const b = state.boost;
-      for (const m of mats) m.uniforms.uBoost.value = b;
-      beamMat.uniforms.uIntensity.value = 0.8 + b * 1.4 + 0.15 * Math.sin(t * 2 + phase);
+      // de près (vue quartier), le faisceau s'atténue pour ne pas masquer la scène
+      const near = camera ? 0.35 + 0.65 * THREE.MathUtils.smoothstep(camera.position.distanceTo(g.position), 160, 420) : 1;
+      beamMat.uniforms.uIntensity.value = (0.7 + b * 1.4 + 0.15 * Math.sin(t * 2 + phase)) * near;
+      beamOuter.material.uniforms.uIntensity.value = 0.3 * near;
       groundMat.uniforms.uDistBoost.value[i] = b;
       rings.forEach((ring, k) => {
-        const p = ((t * 0.35 + k / 3 + phase) % 1);
-        const s = L.radius * (0.4 + p * 1.1);
+        const p = ((t * 0.3 + k / 3 + phase) % 1);
+        const s = L.radius * (1.0 + p * 0.55);
         ring.scale.set(s, s, s);
-        ring.material.opacity = (1 - p) * (0.55 + b * 0.4);
+        ring.material.opacity = (1 - p) * (0.45 + b * 0.5);
       });
-      holo.position.y = landmark.top + 40 + Math.sin(t * 1.3 + phase) * 5;
+      holo.position.y = holoY + Math.sin(t * 1.3 + phase) * 5;
       holo.material.rotation = Math.sin(t * 0.6 + phase) * 0.06;
       const hs = 46 * (1 + b * 0.25);
       holo.scale.set(hs, hs, 1);
       // l'hologramme s'efface quand le drone est tout proche
       if (camera) {
         const cd = camera.position.distanceTo(g.position);
-        holo.material.opacity = THREE.MathUtils.smoothstep(cd, 180, 360) * 0.95;
+        holo.material.opacity = THREE.MathUtils.smoothstep(cd, 200, 380) * THREE.MathUtils.smoothstep(camera.position.y, 140, 260) * 0.95;
       }
     });
 
@@ -290,9 +347,10 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
       group: g,
       center: new THREE.Vector3(L.x, 0, L.z),
       top: new THREE.Vector3(L.x, landmark.top, L.z),
-      labelAnchor: new THREE.Vector3(L.x, Math.min(landmark.top + 70, 190), L.z),
-      focus: new THREE.Vector3(L.x, landmark.focusY ?? landmark.top * 0.45, L.z),
-      viewDist: landmark.viewDist ?? 210,
+      labelAnchor: new THREE.Vector3(L.x + bx, Math.min(landmark.top + 60, 190), L.z + bz),
+      focus: new THREE.Vector3(L.x + (landmark.focusX ?? 0), landmark.focusY ?? landmark.top * 0.45, L.z + (landmark.focusZ ?? 0)),
+      viewDist: landmark.viewDist ?? 170,
+      viewAngle: landmark.viewAngle ?? null,
       hit,
       setHighlight: (v) => { state.target = v; },
     };
@@ -301,220 +359,13 @@ export function buildCity(scene, { quality, districts, pixelRatio }) {
   return {
     districts: out,
     hitMeshes: Object.values(out).map(d => d.hit),
+    spotMeshes: spots,
     update(t, dt, camera) {
       shared.uTime.value = t;
       for (const u of updaters) u(t, dt, camera);
     },
   };
 }
-
-// ─────────────────────────────────────────────────────────────────────
-//  Monuments de chaque quartier
-// ─────────────────────────────────────────────────────────────────────
-const LANDMARKS = {
-  // Tour-flèche centrale, anneaux de halo
-  alternance(g, lm, color, updaters) {
-    const prof = [];
-    const H = 250;
-    const pts = [[0, 0], [26, 0], [26, 14], [21, 18], [20, 80], [16, 90], [15, 150], [11, 160], [9, 210], [5, 230], [1.5, 250], [0, H + 50]];
-    for (const [r, y] of pts) prof.push(new THREE.Vector2(r, y));
-    const spire = new THREE.Mesh(new THREE.LatheGeometry(prof, 8), lm({ lines: 5 }));
-    spire.rotation.y = Math.PI / 8;
-    g.add(spire);
-    // tours satellites
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-      const h = 90 + (k % 2) * 40;
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(7, 10, h, 6).translate(0, h / 2, 0), lm({ lines: 4 }));
-      t.position.set(Math.cos(a) * 50, 0, Math.sin(a) * 50);
-      g.add(t);
-      const br = new THREE.Mesh(new THREE.BoxGeometry(36, 2.2, 3), lm());
-      br.position.set(Math.cos(a) * 32, h * 0.7, Math.sin(a) * 32);
-      br.rotation.y = -a;
-      g.add(br);
-    }
-    const halos = [];
-    for (let k = 0; k < 3; k++) {
-      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
-      const tor = new THREE.Mesh(new THREE.TorusGeometry(34 - k * 8, 0.7, 8, 96), m);
-      tor.position.y = 120 + k * 45;
-      tor.rotation.x = Math.PI / 2;
-      g.add(tor);
-      halos.push(tor);
-    }
-    updaters.push((t) => halos.forEach((h, k) => { h.rotation.x = Math.PI / 2 + Math.sin(t * 0.5 + k) * 0.18; h.rotation.y = Math.cos(t * 0.4 + k) * 0.18; }));
-    return { top: H + 40, focusY: 120, viewDist: 300 };
-  },
-
-  // Campus : académie à gradins, dôme, bibliothèques
-  etudes(g, lm, color, updaters) {
-    for (let k = 0; k < 4; k++) {
-      const w = 70 - k * 15;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, 12, w * 0.7).translate(0, 6, 0), lm({ lines: 4 }));
-      b.position.y = k * 12;
-      g.add(b);
-    }
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), lm());
-    dome.position.y = 48;
-    g.add(dome);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(22, 0.6, 6, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), transparent: true, blending: THREE.AdditiveBlending }));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 70;
-    g.add(ring);
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(10, 34, 24).translate(0, 17, 0), lm({ lines: 3.4 }));
-      slab.position.set(Math.cos(a) * 62, 0, Math.sin(a) * 62);
-      slab.rotation.y = -a;
-      g.add(slab);
-    }
-    updaters.push((t) => { ring.position.y = 70 + Math.sin(t) * 3; ring.rotation.z = t * 0.3; });
-    return { top: 75, focusY: 35, viewDist: 190 };
-  },
-
-  // Quartier d'affaires : trois tours vrillées reliées par des passerelles
-  experiences(g, lm) {
-    const towers = [[0, 0, 190], [-38, 26, 150], [34, 30, 130]];
-    for (const [x, z, h] of towers) {
-      const seg = 14;
-      for (let s = 0; s < seg; s++) {
-        const sh = h / seg;
-        const sz = 22 - s * 0.5;
-        const b = new THREE.Mesh(new THREE.BoxGeometry(sz, sh * 0.96, sz).translate(0, sh / 2, 0), lm({ lines: 3.2 }));
-        b.position.set(x, s * sh, z);
-        b.rotation.y = s * 0.06;
-        g.add(b);
-      }
-    }
-    for (const [a, b, y] of [[0, 1, 90], [0, 2, 70], [1, 2, 110]]) {
-      const A = towers[a], Bt = towers[b];
-      const dx = Bt[0] - A[0], dz = Bt[1] - A[1];
-      const len = Math.hypot(dx, dz);
-      const br = new THREE.Mesh(new THREE.BoxGeometry(len, 3, 5), lm());
-      br.position.set((A[0] + Bt[0]) / 2, y, (A[1] + Bt[1]) / 2);
-      br.rotation.y = -Math.atan2(dz, dx);
-      g.add(br);
-    }
-    return { top: 195, focusY: 95, viewDist: 250 };
-  },
-
-  // Hub technologique : dôme géodésique et anneaux en rotation
-  competences(g, lm, color, updaters) {
-    const domeMat = lm({ lines: 4 });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(42, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
-    g.add(dome);
-    const wire = new THREE.LineSegments(
-      new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(44, 2)),
-      new THREE.LineBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending }),
-    );
-    g.add(wire);
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.5), wireframe: true }));
-    core.position.y = 78;
-    g.add(core);
-    const rings = [];
-    for (let k = 0; k < 3; k++) {
-      const gear = new THREE.Group();
-      const tor = new THREE.Mesh(new THREE.TorusGeometry(56 + k * 12, 1.1, 6, 120), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8), transparent: true, blending: THREE.AdditiveBlending }));
-      gear.add(tor);
-      const teeth = 24 + k * 6;
-      const tg = new THREE.BoxGeometry(3, 3, 4);
-      const tm = new THREE.InstancedMesh(tg, tor.material, teeth);
-      const m = new THREE.Matrix4();
-      for (let j = 0; j < teeth; j++) {
-        const a = (j / teeth) * Math.PI * 2;
-        m.compose(new THREE.Vector3(Math.cos(a) * (56 + k * 12), Math.sin(a) * (56 + k * 12), 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, a)), new THREE.Vector3(1, 1, 1));
-        tm.setMatrixAt(j, m);
-      }
-      gear.add(tm);
-      gear.position.y = 30 + k * 18;
-      g.add(gear);
-      rings.push(gear);
-    }
-    updaters.push((t) => {
-      rings.forEach((r, k) => { r.rotation.x = Math.PI / 2 + Math.sin(t * 0.3 + k) * 0.25; r.rotation.z = t * (0.2 + k * 0.1) * (k % 2 ? -1 : 1); });
-      core.rotation.y = t * 0.8; core.rotation.x = t * 0.5;
-      core.position.y = 78 + Math.sin(t * 1.4) * 4;
-    });
-    return { top: 95, focusY: 35, viewDist: 230 };
-  },
-
-  // Stade + parc
-  passions(g, lm, color, updaters) {
-    const prof = [[40, 0], [62, 0], [62, 6], [70, 26], [66, 28], [46, 8], [40, 6]].map(([r, y]) => new THREE.Vector2(r, y));
-    const bowl = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), lm({ lines: 3 }));
-    bowl.scale.set(1, 1, 0.72);
-    g.add(bowl);
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(70, 46), new THREE.MeshBasicMaterial({ color: new THREE.Color('#0d4d3a') }));
-    field.rotation.x = -Math.PI / 2;
-    field.position.y = 1.2;
-    g.add(field);
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(64, 40)), new THREE.LineBasicMaterial({ color: new THREE.Color('#bfffe8') }));
-    lines.rotation.x = -Math.PI / 2;
-    lines.position.y = 1.4;
-    g.add(lines);
-    const crown = new THREE.Mesh(new THREE.TorusGeometry(68, 0.8, 6, 128), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), transparent: true, blending: THREE.AdditiveBlending }));
-    crown.rotation.x = Math.PI / 2;
-    crown.scale.set(1, 0.72, 1);
-    crown.position.y = 27;
-    g.add(crown);
-    // projecteurs
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.2, 46).translate(0, 23, 0), lm());
-      mast.position.set(Math.cos(a) * 78, 0, Math.sin(a) * 58);
-      g.add(mast);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff').multiplyScalar(3) }));
-      lamp.position.set(Math.cos(a) * 78, 47, Math.sin(a) * 58);
-      lamp.lookAt(0, 0, 0);
-      g.add(lamp);
-    }
-    updaters.push((t) => { crown.material.opacity = 0.75 + 0.25 * Math.sin(t * 2); });
-    return { top: 50, focusY: 15, viewDist: 200 };
-  },
-
-  // Port : jetées, navires, phare et globe holographique
-  anglais(g, lm, color, updaters, R) {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(6, 12, 110, 8).translate(0, 55, 0), lm({ lines: 5 }));
-    g.add(tower);
-    const globe = new THREE.Group();
-    const sphere = new THREE.LineSegments(
-      new THREE.WireframeGeometry(new THREE.SphereGeometry(28, 18, 12)),
-      new THREE.LineBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8), transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending }),
-    );
-    globe.add(sphere);
-    const inner = new THREE.Mesh(new THREE.SphereGeometry(26, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.25), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
-    globe.add(inner);
-    const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(40, 0.6, 6, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending }));
-    orbitRing.rotation.x = Math.PI / 2.4;
-    globe.add(orbitRing);
-    globe.position.y = 150;
-    g.add(globe);
-    // jetées vers la mer (ouest)
-    for (let k = -2; k <= 2; k++) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(120, 3, 7).translate(-60, 1.5, 0), lm({ lines: 2 }));
-      pier.position.set(-40, 0, k * 34);
-      g.add(pier);
-    }
-    // navires
-    const ships = [];
-    for (let k = 0; k < 6; k++) {
-      const ship = new THREE.Group();
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(34, 5, 9).translate(0, 2.5, 0), lm({ lines: 2 }));
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 7, 7).translate(-6, 8, 0), lm({ lines: 2 }));
-      ship.add(hull, deck);
-      ship.position.set(-90 - R() * 150, 0, (k - 2.5) * 34 + 17);
-      g.add(ship);
-      ships.push({ ship, base: ship.position.x, ph: R() * 6 });
-    }
-    updaters.push((t) => {
-      globe.rotation.y = t * 0.25;
-      globe.position.y = 150 + Math.sin(t * 0.9) * 4;
-      orbitRing.rotation.z = t * 0.6;
-      ships.forEach(s => { s.ship.position.x = s.base + Math.sin(t * 0.1 + s.ph) * 25; s.ship.position.y = Math.sin(t * 1.2 + s.ph) * 0.6; });
-    });
-    return { top: 180, focusY: 80, viewDist: 250 };
-  },
-};
 
 // ─────────────────────────────────────────────────────────────────────
 //  Utilitaires de géométrie

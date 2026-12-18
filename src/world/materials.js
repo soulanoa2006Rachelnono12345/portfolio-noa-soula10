@@ -62,10 +62,12 @@ export function buildingMaterial() {
           vec2 cell = vec2((u + hw) / 2.6, vLocal.y / 3.4);
           vec2 id = floor(cell); vec2 f = fract(cell);
           float win = step(0.2,f.x)*step(f.x,0.8)*step(0.28,f.y)*step(f.y,0.78);
-          float r = hash12(id + vSeed*91.7 + n.xz*13.1);
-          float rowOff = step(0.82, hash12(vec2(id.y, vSeed*37.0)));
-          float lit = step(0.5 + 0.25*vSeed, r) * (1.0 - rowOff);
-          vec3 wc = mix(vTint, vec3(1.0,0.82,0.6), step(0.86, hash12(id.yx + vSeed)));
+          // graines arrondies : évite le scintillement dû à l'interpolation des varyings
+          float sd = floor(vSeed*1000.0 + 0.5)/1000.0;
+          float r = hash12(id + sd*91.7 + floor(n.xz + 0.5)*13.1);
+          float rowOff = step(0.82, hash12(vec2(id.y, sd*37.0)));
+          float lit = step(0.5 + 0.25*sd, r) * (1.0 - rowOff);
+          vec3 wc = mix(vTint, vec3(1.0,0.82,0.6), step(0.86, hash12(id.yx + sd)));
           wc = mix(wc, vec3(0.85,0.95,1.0), step(0.93, r));
           float flick = 0.8 + 0.2*sin(uTime*1.7 + r*60.0);
           float edgeFade = smoothstep(0.0, 1.2, hw - abs(u));
@@ -113,6 +115,8 @@ export function groundMaterial(districts) {
       float gridLine(vec2 p, float s, float w){ vec2 g = abs(fract(p/s - 0.5) - 0.5) * s; return 1.0 - smoothstep(0.0, w, min(g.x, g.y)); }
       void main(){
         vec2 p = vWorld.xz;
+        // sous un quartier, son propre sol prend le relais : pas de conflit de profondeur
+        for (int i = 0; i < 6; i++) { if (length(p - uDist[i].xy) < uDist[i].z - 1.5) discard; }
         float d = landField(p);
         vec3 col;
         if (d > 0.0) {

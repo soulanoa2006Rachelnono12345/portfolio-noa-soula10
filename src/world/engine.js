@@ -168,12 +168,19 @@ export class Engine {
     return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, behind: v.z > 1, dist: this.camera.position.distanceTo(v3) };
   }
 
+  // Renvoie le quartier visé et, s'il y en a un, l'élément cliquable (bâtiment, écran…)
   _pick(e) {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    // les bâtiments ne sont cliquables qu'une fois assez proche pour les distinguer
+    const close = this.director.mode === 'district' || this.camera.position.y < 420;
+    if (close) {
+      const s = this.raycaster.intersectObjects(this.city.spotMeshes, false)[0];
+      if (s) return { id: s.object.userData.districtId, spot: s.object.userData.spot };
+    }
     const hit = this.raycaster.intersectObjects(this.city.hitMeshes, false)[0];
-    return hit ? hit.object.userData.districtId : null;
+    return hit ? { id: hit.object.userData.districtId, spot: null } : null;
   }
 
   _bindPointer() {
@@ -185,8 +192,8 @@ export class Engine {
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       down = null;
       if (moved > 8 || this.director.busy) return;
-      const id = this._pick(e);
-      if (id) this.emit('select', id);
+      const p = this._pick(e);
+      if (p) this.emit('select', p.id, p.spot);
     });
     el.addEventListener('wheel', () => this.emit('interact'), { passive: true });
     let last = 0;
@@ -195,13 +202,17 @@ export class Engine {
       const now = performance.now();
       if (now - last < 60) return;
       last = now;
-      const id = this.director.busy ? null : this._pick(e);
-      if (id !== this.hovered) {
+      const p = this.director.busy ? null : this._pick(e);
+      const id = p?.id ?? null, spot = p?.spot ?? null;
+      if (id !== this.hovered || spot !== this.hoveredSpot) {
         this.hovered = id;
+        this.hoveredSpot = spot;
         el.style.cursor = id ? 'pointer' : '';
-        this.emit('hover', id);
+        this.emit('hover', id, spot);
       }
+      if (spot) this.emit('tip', spot, e.clientX, e.clientY);
     });
+    el.addEventListener('pointerleave', () => { if (this.hovered) { this.hovered = null; this.hoveredSpot = null; el.style.cursor = ''; this.emit('hover', null, null); } });
   }
 
   zoom(factor) {

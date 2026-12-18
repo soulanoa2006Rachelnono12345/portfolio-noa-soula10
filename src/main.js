@@ -100,13 +100,14 @@ function highlight(id) {
 }
 
 // ─────────────────────────────────────────── Navigation entre quartiers
-function openDistrict(id) {
+function openDistrict(id, { focus = null } = {}) {
   const d = byId[id];
   if (!d || !state.entered) return;
   closeWelcome();
   const e = state.engine;
-  if (e?.director.busy) { state.pending = id; return; }
-  if (state.current === id && state.panelOpen) return;
+  if (e?.director.busy) { state.pending = id; state.pendingFocus = focus; return; }
+  if (state.current === id && state.panelOpen) { if (focus) focusBlock(focus); return; }
+  state.focus = focus;
   $('#hint').classList.remove('show');
   hidePanel();
   if (state.current && state.current !== id && e) e.city.districts[state.current].setHighlight(0);
@@ -119,6 +120,79 @@ function openDistrict(id) {
   showArrivalTitle(d);
   e.director.flyToDistrict(e.city.districts[id], { panelSide: isNarrow() ? 'bottom' : 'right' });
 }
+
+// Un bâtiment, un écran ou un élément du décor ouvre la partie du portfolio qui lui correspond.
+function activateSpot(id, spot) {
+  hideTip();
+  if (!spot) { openDistrict(id); return; }
+  if (spot.action === 'video' && spot.video) { openVideo(spot.video, spot.label); return; }
+  openDistrict(spot.district || id, { focus: spot.key });
+}
+
+// clé « type|mot » : premier bloc de ce type dont le texte contient le mot
+function focusBlock(key) {
+  const panel = $('#panel');
+  const body = panel.querySelector('.panel-body');
+  if (!body || !key) return;
+  const [type, match = ''] = key.split('|');
+  const blk = [...panel.querySelectorAll('.blk')].find(b => (!type || b.classList.contains('blk-' + type)) && b.textContent.toLowerCase().includes(match.toLowerCase()));
+  if (!blk) return;
+  blk.classList.add('in');
+  const top = blk.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 16;
+  body.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
+  blk.classList.remove('flash');
+  void blk.offsetWidth;
+  blk.classList.add('flash');
+}
+
+// Info-bulle qui suit le pointeur au-dessus des bâtiments cliquables
+const tip = document.createElement('div');
+tip.id = 'tip';
+tip.setAttribute('aria-hidden', 'true');
+document.body.appendChild(tip);
+function showTip(spot, x, y) {
+  const d = byId[spot.district];
+  tip.style.setProperty('--c', d?.color || '#5fe9ff');
+  const html = `<span class="tip-k">${d ? d.name : ''}</span><span class="tip-v">${spot.label}</span><span class="tip-cta">${spot.action === 'video' ? 'Cliquer pour regarder' : 'Cliquer pour découvrir'}</span>`;
+  if (tip._html !== html) { tip.innerHTML = html; tip._html = html; }
+  tip.style.transform = `translate3d(${Math.round(x + 18)}px, ${Math.round(y + 14)}px, 0)`;
+  tip.classList.add('show');
+}
+function hideTip() { tip.classList.remove('show'); }
+
+// Lecteur vidéo plein écran (écrans géants du quartier Compétences)
+const vmodal = document.createElement('div');
+vmodal.id = 'vmodal';
+vmodal.hidden = true;
+vmodal.setAttribute('role', 'dialog');
+vmodal.setAttribute('aria-label', 'Lecteur vidéo');
+vmodal.innerHTML = `<button class="vm-close" aria-label="Fermer la vidéo">${svgIcon('close')}</button><figure><video playsinline controls loop controlslist="nodownload" data-audio="1"></video><figcaption></figcaption></figure>`;
+document.body.appendChild(vmodal);
+const vmVideo = vmodal.querySelector('video');
+let vmOpener = null, vmOpenedAt = 0, vmWanted = false;
+function openVideo(v, label) {
+  vmOpener = document.activeElement;
+  vmOpenedAt = performance.now(); vmWanted = true;
+  vmVideo.src = v.src;
+  vmVideo.poster = v.poster || '';
+  vmodal.querySelector('figcaption').textContent = v.caption || label || '';
+  vmodal.hidden = false;
+  requestAnimationFrame(() => { if (vmWanted) vmodal.classList.add('open'); });
+  vmVideo.currentTime = 0;
+  vmVideo.play().catch(() => {});
+  vmodal.querySelector('.vm-close').focus();
+}
+function closeVideo() {
+  if (vmodal.hidden) return;
+  vmWanted = false;
+  vmVideo.pause();
+  vmodal.classList.remove('open');
+  setTimeout(() => { if (!vmodal.classList.contains('open')) { vmodal.hidden = true; vmVideo.removeAttribute('src'); vmVideo.load(); } }, 300);
+  vmOpener?.focus?.();
+}
+vmodal.querySelector('.vm-close').addEventListener('click', closeVideo);
+// sur écran tactile, le « clic fantôme » qui suit le toucher ne doit pas refermer le lecteur aussitôt
+vmodal.addEventListener('click', (e) => { if (e.target === vmodal && performance.now() - vmOpenedAt > 600) closeVideo(); });
 
 function openAbout() {
   if (!state.entered) return;
@@ -209,6 +283,7 @@ async function boot() {
     $('#fallback-bg').style.backgroundImage = 'url(media/img/ville-reference.webp)';
   }
   state.engine = engine;
+  if (engine && location.search.includes('debug')) window.__noa = { engine, state, openDistrict };
 
   await new Promise(r => setTimeout(r, Math.max(0, steps.length * 380 - 200)));
   clearInterval(stepTimer);
@@ -245,15 +320,25 @@ async function boot() {
 
 function wireEngine(engine) {
   const labels = [...document.querySelectorAll('.label')];
-  window.addEventListener('resize', () => labels.forEach(l => { l._w = 0; }));
+  window.addEventListener('resize', () => labels.forEach(l => { l._w = 0; l._h = 0; }));
+  const place = labels.map(() => ({}));
   const anchors = labels.map(l => engine.city.districts[l.dataset.id].labelAnchor);
   const minimap = new Minimap($('#minimap'), engine, DISTRICTS, (id) => openDistrict(id));
 
-  engine.on('select', (id) => openDistrict(id));
-  engine.on('idle', () => { const id = state.pending; state.pending = null; if (id && id !== state.current) openDistrict(id); });
-  engine.on('hover', (id) => highlight(id));
-  engine.on('interact', () => $('#hint').classList.remove('show'));
-  engine.on('arrived', (id) => { if (state.current === id) showPanel(byId[id]); });
+  engine.on('select', (id, spot) => activateSpot(id, spot));
+  engine.on('idle', () => {
+    const id = state.pending, focus = state.pendingFocus;
+    state.pending = null; state.pendingFocus = null;
+    if (id && (id !== state.current || focus)) openDistrict(id, { focus });
+  });
+  engine.on('hover', (id, spot) => { highlight(id); if (!spot) hideTip(); });
+  engine.on('tip', (spot, x, y) => showTip(spot, x, y));
+  engine.on('interact', () => { $('#hint').classList.remove('show'); hideTip(); });
+  engine.on('arrived', (id) => {
+    if (state.current !== id) return;
+    showPanel(byId[id]);
+    if (state.focus) { const f = state.focus; state.focus = null; setTimeout(() => focusBlock(f), 520); }
+  });
   engine.on('flight', ({ kind, dur }) => sound.flight(dur, kind));
   engine.on('speed', (s) => document.documentElement.style.setProperty('--speed', s.toFixed(3)));
 
@@ -277,16 +362,36 @@ function wireEngine(engine) {
       }
       const sc = off ? 0.82 : THREE_clamp(900 / p.dist, 0.78, 1.12);
       l.classList.toggle('edge', off);
-      if (off) {
-        l.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
-      } else {
+      const it = place[i];
+      it.off = off; it.x = x; it.y = it.y0 = y; it.sc = sc; it.dist = p.dist;
+      if (!off) {
         // l'étiquette reste entièrement à l'écran ; sa tige vise le monument
-        const w = (l._w ||= l.offsetWidth) * sc;
-        const bx = THREE_clamp(x - w / 2, 8, W - 8 - w);
-        l.style.setProperty('--tail', `${((x - bx) / sc).toFixed(1)}px`);
-        l.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(0, -100%) scale(${sc.toFixed(3)})`;
+        // une étiquette survolée s'élargit (résumé) : on la mesure en direct
+        const live = l.classList.contains('hover');
+        it.w = (live ? l.offsetWidth : (l._w ||= l.offsetWidth)) * sc; it.h = (live ? l.offsetHeight : (l._h ||= l.offsetHeight)) * sc;
+        it.bx = THREE_clamp(x - it.w / 2, 8, W - 8 - it.w);
       }
-      l.style.zIndex = String(Math.round(10000 - p.dist));
+    });
+    // deux étiquettes qui se chevauchent (petit écran) : la plus haute à l'écran remonte d'autant
+    const vis = place.filter(it => !it.off).sort((a, b) => a.y - b.y);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) {
+        const A = vis[a], B = vis[b];
+        const ox = Math.min(A.bx + A.w, B.bx + B.w) - Math.max(A.bx, B.bx);
+        const oy = Math.min(A.y, B.y) - Math.max(A.y - A.h, B.y - B.h);
+        if (ox > 0 && oy > 0) A.y -= oy + 4;
+      }
+    }
+    place.forEach((it, i) => {
+      const l = labels[i];
+      if (it.off) {
+        l.style.transform = `translate3d(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${it.sc.toFixed(3)})`;
+      } else {
+        l.style.setProperty('--tail', `${((it.x - it.bx) / it.sc).toFixed(1)}px`);
+        l.style.setProperty('--lift', `${((it.y0 - it.y) / it.sc).toFixed(1)}px`);
+        l.style.transform = `translate3d(${it.bx.toFixed(1)}px, ${it.y.toFixed(1)}px, 0) translate(0, -100%) scale(${it.sc.toFixed(3)})`;
+      }
+      l.style.zIndex = String(Math.round(10000 - it.dist));
     });
     minimap.draw(t);
   });
@@ -297,6 +402,7 @@ const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 document.addEventListener('keydown', (e) => {
   if (!state.entered) { if (e.key === 'Enter' && !$('#enter').hidden) $('#enter').click(); return; }
   if ($('#lightbox').classList.contains('open')) return;
+  if (!vmodal.hidden) { if (e.key === 'Escape') closeVideo(); return; }
   if (welcomeOpen() && e.key === 'Escape') { closeWelcome(); return; }
   if (e.key === 'Escape') { if (state.panelOpen || state.current) closePanel(); return; }
   if (e.target.closest('input, textarea')) return;

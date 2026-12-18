@@ -53,8 +53,10 @@ export class DroneDirector {
       }
     } else if (this.mode === 'district' && this.orbit) {
       // lente orbite cinématique autour du monument
+      // lent balancement face au quartier : la scène reste toujours vue de face
       const o = this.orbit;
-      o.angle += dt * 0.035;
+      o.t = (o.t || 0) + dt;
+      o.angle = o.base + Math.sin(o.t * 0.085) * 0.5;
       const bob = Math.sin(t * 0.6) * 3;
       cam.position.set(o.center.x + Math.cos(o.angle) * o.radius, o.height + bob, o.center.z + Math.sin(o.angle) * o.radius);
       const off = o.lookOffset;
@@ -121,6 +123,8 @@ export class DroneDirector {
     const D = dirH.length();
     if (D < 40) this.cam.getWorldDirection(dirH).setY(0);
     dirH.normalize();
+    // chaque quartier a son angle de vue : on arrive face à sa façade principale
+    if (d.viewAngle != null) dirH.set(-Math.cos(d.viewAngle), 0, -Math.sin(d.viewAngle));
 
     const vd = d.viewDist;
     const endH = vd * 0.5 + d.focus.y * 0.35;
@@ -145,7 +149,7 @@ export class DroneDirector {
     if (D > vd * 2.1) {
       // passage en rase-mottes au-dessus des toits avant l'arrivée
       const skim = center.clone().addScaledVector(dirH, -vd * 1.75);
-      skim.y = Math.max(64, endH * 0.62);
+      skim.y = Math.max(78, endH * 0.75);
       pts.push(skim);
     }
     pts.push(end);
@@ -166,6 +170,7 @@ export class DroneDirector {
         center, focus: d.focus.clone(),
         radius: Math.hypot(off.x, off.z),
         angle: Math.atan2(off.z, off.x),
+        base: Math.atan2(off.z, off.x),
         height: end.y,
         lookOffset,
       };
