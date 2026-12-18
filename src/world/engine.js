@@ -72,7 +72,7 @@ export class Engine {
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: hi ? 4 : 0 });
     const composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), hi ? 0.95 : 0.8, 0.6, 0.42);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), hi ? 0.5 : 0.42, 0.5, 0.52);
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
     this.composer = composer;
