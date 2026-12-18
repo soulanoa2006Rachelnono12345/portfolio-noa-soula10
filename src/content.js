@@ -193,7 +193,6 @@ export const DISTRICTS = [
         badge: { logo: IMG('logo-hyrox'), alt: 'Logo HYROX', label: 'HYROX de Bordeaux 2026' },
       },
       { type: 'video', ...VID('video-hyrox'), loop: true, caption: 'Hyrox de Bordeaux 2026' },
-      { type: 'video', title: 'Sport, lecture, voyage', ...VID('video-passions-sport'), loop: true, silent: true },
       {
         type: 'feature', icon: 'plane', title: 'Voyage',
         paragraphs: [
