@@ -1,8 +1,8 @@
 // Système sonore du portfolio : musique d'ambiance (3 pistes, une seule à la fois)
-// et bruitages de vol synthétisés en direct (aucun fichier, aucune latence).
+// et bruitage de transition (« swoosh ») à chaque déplacement entre les quartiers.
 //
 //  musique : <audio> → fondu de piste → atténuation (vidéos) → volume musique ┐
-//  effets  : synthèse Web Audio ─────────────────────────────→ volume effets ─┴→ sortie
+//  effets  : swoosh (fichier décodé une fois) + carillon ────→ volume effets ─┴→ sortie
 
 export const TRACKS = [
   { title: 'Chill House', src: 'media/audio/chill-house.mp3' },
@@ -10,7 +10,10 @@ export const TRACKS = [
   { title: 'Deep House Sunset', src: 'media/audio/deep-house-sunset.mp3' },
 ];
 
+const SWOOSH_SRC = 'media/audio/swoosh.mp3';
 const STORE = 'noa-audio-v1';
+// niveau du swoosh, calé sur celui de l'ancien bruitage de vol
+const SWOOSH_GAIN = 0.16;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // courbe perceptive : le curseur paraît linéaire à l'oreille
 const curve = (v) => Math.pow(clamp01(v), 2);
@@ -28,6 +31,9 @@ class SoundSystem {
     this.listeners = new Set();
     this._switchToken = 0;
     this._flight = null;
+    // le fichier du swoosh (15 Ko) est récupéré dès l'ouverture de la page ; il sera décodé à l'entrée
+    this._swooshBytes = fetch(SWOOSH_SRC).then(r => { if (!r.ok) throw new Error('swoosh ' + r.status); return r.arrayBuffer(); });
+    this._swooshBytes.catch(() => {});
 
     // Un seul élément audio pour toute la musique : deux pistes ne peuvent jamais se superposer.
     const el = this.el = new Audio();
@@ -68,7 +74,7 @@ class SoundSystem {
         this.musicGain.gain.value = curve(this.musicVolume);
         this.sfxGain.gain.value = curve(this.sfxVolume) * 0.9;
         this.fadeGain.gain.value = 0;
-        this._noise = this._makeNoise();
+        this._loadSwoosh();
         ctx.resume?.();
       } catch (err) {
         console.warn('Web Audio indisponible', err);
@@ -173,80 +179,44 @@ class SoundSystem {
   }
 
   // ── Bruitages
-  _makeNoise() {
-    const ctx = this.ctx, len = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    let b = 0;
-    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.35 + b * 2.2; }
-    return buf;
+  // Le swoosh est téléchargé et décodé une seule fois, dès l'entrée dans le site.
+  _loadSwoosh() {
+    if (this._swooshP) return this._swooshP;
+    const ctx = this.ctx;
+    this._swooshP = (this._swooshBytes || fetch(SWOOSH_SRC).then(r => r.arrayBuffer()))
+      .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab.slice(0), res, rej)))
+      .then(buf => { this._swoosh = buf; return buf; })
+      .catch(err => { console.warn('Bruitage indisponible', err); return null; });
+    return this._swooshP;
   }
 
-  // Un seul bruitage par déplacement, calé sur la durée réelle du vol du drone.
+  // Un swoosh par déplacement : il démarre juste après le clic, son pic tombe quand le drone accélère.
   // kind : 'district' (vers un quartier), 'home' (retour), 'intro' (descente), 'view' (recentrage)
   flight(dur, kind = 'district') {
     if (!this.ctx || this.sfxVolume <= 0.001 || this.ctx.state === 'closed' || document.hidden) return;
-    const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
-    const level = { district: 0.55, home: 0.42, intro: 0.5, view: 0.22 }[kind] ?? 0.4;
-    // le bruitage précédent s'efface s'il n'est pas terminé (jamais deux à la fois)
-    if (this._flight) { const g = this._flight.gain; g.cancelScheduledValues(t0); g.setValueAtTime(g.value, t0); g.linearRampToValueAtTime(0, t0 + 0.12); }
+    if (!this._swoosh) {
+      // pas encore décodé (tout premier vol) : on le joue dès qu'il est prêt, s'il n'est pas trop tard
+      const asked = performance.now();
+      this._swooshP?.then(buf => { if (buf && performance.now() - asked < 300) this.flight(dur - (performance.now() - asked) / 1000, kind); });
+      return;
+    }
+    const ctx = this.ctx, tStart = ctx.currentTime + 0.02, t0 = tStart + Math.min(0.15, dur * 0.06);
+    const level = { district: 1, home: 0.65, intro: 0.8, view: 0.36 }[kind] ?? 0.6;
+    // le swoosh précédent s'efface s'il n'est pas terminé (jamais deux à la fois)
+    if (this._flight) { const g = this._flight.gain; const now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + 0.08); }
 
     const bus = ctx.createGain();
-    bus.gain.value = 0;
+    bus.gain.value = SWOOSH_GAIN * level;
     bus.connect(this.sfxGain);
     this._flight = bus;
-    const end = t0 + dur;
-    // enveloppe qui suit le profil de vitesse du drone (lent → rapide → lent)
-    bus.gain.setValueAtTime(0, t0);
-    bus.gain.linearRampToValueAtTime(level * 0.35, t0 + dur * 0.12);
-    bus.gain.linearRampToValueAtTime(level, t0 + dur * 0.5);
-    bus.gain.linearRampToValueAtTime(level * 0.3, t0 + dur * 0.85);
-    bus.gain.linearRampToValueAtTime(0, end + 0.25);
+    const src = ctx.createBufferSource();
+    src.buffer = this._swoosh;
+    src.connect(bus);
+    src.start(t0);
+    src.onended = () => { bus.disconnect(); if (this._flight === bus) this._flight = null; };
 
-    // 1. souffle de l'air : bruit filtré dont le filtre s'ouvre avec la vitesse
-    const air = ctx.createBufferSource();
-    air.buffer = this._noise; air.loop = true;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.Q.value = 0.9;
-    bp.frequency.setValueAtTime(380, t0);
-    bp.frequency.exponentialRampToValueAtTime(kind === 'home' ? 1500 : 2300, t0 + dur * 0.5);
-    bp.frequency.exponentialRampToValueAtTime(320, end + 0.2);
-    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    const airGain = ctx.createGain(); airGain.gain.value = 0.55;
-    air.connect(bp).connect(airGain);
-    if (pan) {
-      pan.pan.setValueAtTime(-0.35, t0);
-      pan.pan.linearRampToValueAtTime(0.35, end);
-      airGain.connect(pan).connect(bus);
-    } else airGain.connect(bus);
-
-    // 2. rotors du drone : deux oscillateurs légèrement désaccordés, filtrés
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(260, t0);
-    lp.frequency.linearRampToValueAtTime(900, t0 + dur * 0.5);
-    lp.frequency.linearRampToValueAtTime(240, end);
-    const hum = ctx.createGain(); hum.gain.value = 0.16;
-    lp.connect(hum).connect(bus);
-    const base = kind === 'home' ? 70 : 82;
-    const oscs = [0, 7].map((det) => {
-      const o = ctx.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(base, t0);
-      o.frequency.linearRampToValueAtTime(base * (kind === 'home' ? 1.35 : 1.7), t0 + dur * 0.5);
-      o.frequency.linearRampToValueAtTime(base * 1.05, end);
-      o.detune.value = det;
-      o.connect(lp);
-      return o;
-    });
-
-    const stopAt = end + 0.35;
-    air.start(t0); air.stop(stopAt);
-    oscs.forEach(o => { o.start(t0); o.stop(stopAt); });
-    air.onended = () => { bus.disconnect(); if (this._flight === bus) this._flight = null; };
-
-    // 3. arrivée dans un quartier : carillon holographique, fondu dans la fin du vol
-    if (kind === 'district') this._chime(end - 0.12, level);
+    // arrivée dans un quartier : carillon holographique discret, à la fin du vol
+    if (kind === 'district') this._chime(tStart + dur - 0.12, 0.55);
   }
 
   _chime(at, level) {

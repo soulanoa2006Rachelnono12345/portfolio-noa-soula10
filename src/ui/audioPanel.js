@@ -29,7 +29,7 @@ export function setupAudioUi() {
       <span class="ap-lbl">${svgIcon('volume')}Effets sonores</span><output class="ap-val" for="ap-sfx"></output>
     </label>
     <input id="ap-sfx" class="ap-range" type="range" min="0" max="100" step="1" />
-    <p class="ap-foot">Les effets sonores accompagnent les vols du drone. Leur volume est indépendant de la musique.</p>`;
+    <p class="ap-foot">Un swoosh accompagne chaque déplacement dans la ville. Son volume est indépendant de la musique.</p>`;
 
   const music = panel.querySelector('#ap-music'), sfx = panel.querySelector('#ap-sfx');
   const setFill = (input) => input.style.setProperty('--v', `${input.value}%`);
