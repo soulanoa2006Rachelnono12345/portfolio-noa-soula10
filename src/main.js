@@ -6,7 +6,7 @@ import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import './style.css';
 
-import { DISTRICTS, ABOUT, PROFILE } from './content.js';
+import { DISTRICTS, ABOUT, PROFILE, WHEEL_PHOTOS } from './content.js';
 import { svgIcon } from './icons.js';
 import { DISTRICT_LAYOUT } from './world/layout.js';
 import { renderPanel, setupLightbox } from './ui/panel.js';
@@ -43,7 +43,7 @@ function buildHud() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel.classList.contains('open')) { setContact(false); btn.focus(); e.stopImmediatePropagation(); } }, true);
 
   // Nom → panneau « Qui suis-je ? »
-  $('#brand').innerHTML = `<span class="brand-name">${PROFILE.name}</span><span class="brand-sub">${PROFILE.title} · Qui suis-je ?</span>`;
+  $('#brand').innerHTML = `<span class="brand-avatar" aria-hidden="true"><img src="media/img/noa-avatar.webp" alt="" width="46" height="46" decoding="async"><b class="brand-q q1">?</b><b class="brand-q q2">?</b><b class="brand-q q3">?</b></span><span class="brand-text"><span class="brand-name">${PROFILE.name}</span><span class="brand-sub">${PROFILE.title} · Qui suis-je ?</span></span>`;
   $('#brand').addEventListener('click', () => openAbout());
 
   // Barre des quartiers
@@ -261,6 +261,7 @@ function showArrivalTitle(d) {
 async function boot() {
   buildHud();
   setupLightbox();
+  const wheel = startPhotoWheel();
   const status = $('#boot-status');
   const bar = $('#boot-bar');
   const steps = ['Initialisation du moteur 3D', 'Génération des quartiers', 'Allumage des néons', 'Synchronisation des 6 zones'];
@@ -301,6 +302,8 @@ async function boot() {
     sound.start();
     $('#intro').classList.add('gone');
     document.body.classList.add('entered');
+    // la grande roue libère sa mémoire graphique une fois l'écran d'accueil effacé
+    setTimeout(() => wheel.then(w => w?.dispose()), 1400);
     const deep = location.hash.slice(1);
     // message d'accueil sonore, affiché pendant la descente du drone
     const welcomed = new Promise(r => setTimeout(r, 700)).then(() => (state.current ? null : showWelcome()));
@@ -316,6 +319,35 @@ async function boot() {
     }
   };
   $('#enter').addEventListener('click', enter);
+}
+
+// Grande roue de photos de l'écran d'accueil (canvas 3D séparé, chargé à part)
+async function startPhotoWheel() {
+  const fig = $('#intro-wheel');
+  const shots = fig.querySelector('.wheel-shots');
+  // chaque photo a son entrée dans la visionneuse (précédent / suivant)
+  shots.innerHTML = WHEEL_PHOTOS.map(p => `<button class="shot" tabindex="-1" data-gallery="roue" data-src="${p.src}" data-caption="${p.caption}"><img alt="${p.alt}"></button>`).join('');
+  try {
+    const { webglAvailable } = await import('./world/engine.js');
+    if (!webglAvailable()) throw new Error('WebGL indisponible');
+    const [{ createPhotoWheel }, { createPowerCable }] = await Promise.all([import('./intro/photoWheel.js'), import('./intro/powerCable.js')]);
+    if (state.entered) return null;
+    const stage = fig.querySelector('.wheel-stage');
+    let cable = null;
+    const wheel = createPhotoWheel(stage, WHEEL_PHOTOS, {
+      reducedMotion,
+      onOpen: (i) => shots.children[i]?.click(),
+      onFrame: (dt, t) => cable?.update(dt, t),
+    });
+    // la roue est alimentée par « NOA SOULA » : prise, câble et impulsions d'énergie
+    try { cable = createPowerCable({ intro: $('#intro'), title: $('.intro-name'), stage, wheel, reducedMotion }); }
+    catch (err) { console.warn(err); wheel.powerOn(); }
+    return { dispose() { cable?.dispose(); wheel.dispose(); } };
+  } catch (err) {
+    console.warn(err);
+    $('#intro').classList.add('no-wheel');
+    return null;
+  }
 }
 
 function wireEngine(engine) {
@@ -400,8 +432,8 @@ const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ─────────────────────────────────────────── Clavier
 document.addEventListener('keydown', (e) => {
-  if (!state.entered) { if (e.key === 'Enter' && !$('#enter').hidden) $('#enter').click(); return; }
   if ($('#lightbox').classList.contains('open')) return;
+  if (!state.entered) { if (e.key === 'Enter' && !$('#enter').hidden) $('#enter').click(); return; }
   if (!vmodal.hidden) { if (e.key === 'Escape') closeVideo(); return; }
   if (welcomeOpen() && e.key === 'Escape') { closeWelcome(); return; }
   if (e.key === 'Escape') { if (state.panelOpen || state.current) closePanel(); return; }

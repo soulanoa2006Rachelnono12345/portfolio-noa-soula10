@@ -7,6 +7,26 @@
 const IMG = (n) => `media/img/${n}.webp`;
 const VID = (n) => ({ src: `media/video/${n}.mp4`, poster: `media/video/${n}.jpg` });
 
+// Grande roue de photos de la page d'accueil : uniquement de vraies photos de Noa.
+// tag : thème affiché avec la légende · fy : point d'intérêt vertical (0 = haut de la photo, 1 = bas)
+export const WHEEL_PHOTOS = [
+  { src: IMG('semi-medaille'), tag: 'Sport', caption: 'Semi-marathon de Montpellier 2025', alt: 'Noa embrasse sa médaille du semi-marathon de Montpellier', fy: 0.5 },
+  { src: IMG('portrait-costume'), tag: 'Parcours', caption: 'En costume-cravate, sur les marches', alt: 'Noa en costume-cravate sur les marches d\'un bâtiment', fy: 0.62 },
+  { src: IMG('thai-elephant'), tag: 'Voyage', caption: 'Rencontre en Thaïlande', alt: 'Noa nourrit un éléphant en Thaïlande', fy: 0.45 },
+  { src: IMG('bp-accueil'), tag: 'Expérience', caption: 'Banque Populaire du Sud · à l\'accueil de l\'agence', alt: 'Noa à l\'accueil de l\'agence Banque Populaire, casque sur les oreilles', fy: 0.5 },
+  { src: IMG('salon-but'), tag: 'Études', caption: 'Stand BUT GEA sur un salon d\'orientation', alt: 'Noa et un ami en t-shirt rouge GEA sur un stand de salon d\'orientation', fy: 0.45 },
+  { src: IMG('brocante'), tag: 'Passion', caption: 'Brocantes et vide-greniers · Paris (75)', alt: 'Noa essaie une veste sur un marché aux puces', fy: 0.35 },
+  { src: IMG('semi-course'), tag: 'Sport', caption: 'Semi-marathon de Montpellier · en course', alt: 'Noa en pleine course', fy: 0.35 },
+  { src: IMG('thai-coucher'), tag: 'Voyage', caption: 'Thaïlande · coucher de soleil', alt: 'Noa face à la mer au coucher du soleil', fy: 0.45 },
+  { src: IMG('bp-equipe'), tag: 'Expérience', caption: 'Banque Populaire du Sud · avec l\'équipe de l\'agence', alt: 'Noa avec l\'équipe de l\'agence Banque Populaire du Sud', fy: 0.45 },
+  { src: IMG('neptunia'), tag: 'Expérience', caption: 'Au parc nautique Neptunia', alt: 'Noa et un collègue en polo Neptunia au bord du bassin', fy: 0.45 },
+  { src: IMG('thai-singe'), tag: 'Voyage', caption: 'Thaïlande · sur la plage', alt: 'Noa donne de l\'eau à un singe sur une plage', fy: 0.6 },
+  { src: IMG('camescope'), tag: 'Création', caption: 'Derrière la caméra', alt: 'Noa avec un caméscope à l\'épaule', fy: 0.35 },
+  { src: IMG('iut-costume'), tag: 'Études', caption: 'En costume à l\'IUT de Tarbes', alt: 'Noa et un camarade en costume à l\'IUT', fy: 0.4 },
+  { src: IMG('ptut-selfie'), tag: 'Études', caption: 'L\'équipe du PTUT Communication GEA 2025', alt: 'Selfie de l\'équipe du projet tutoré Communication GEA 2025', fy: 0.5 },
+  { src: IMG('thai-ponton'), tag: 'Voyage', caption: 'Ponton thaïlandais', alt: 'Ponton bordé de restaurants au bord de l\'eau', fy: 0.5 },
+];
+
 export const PROFILE = {
   name: 'Noa Soula',
   title: 'Portfolio 2027',
